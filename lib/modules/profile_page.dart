@@ -29,14 +29,27 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> loadProfileImage() async {
+    // 1. Get the current user from Supabase
+    final user = supabase.auth.currentUser;
+    if (user == null) return;
+
+    // 2. Get the local directory
     final appDocDir = await getApplicationDocumentsDirectory();
-    final imagePath = '${appDocDir.path}/profile.png';
+
+    // 3. Construct the path using the user's unique ID
+    final imagePath = '${appDocDir.path}/profile_${user.id}.png';
     final file = File(imagePath);
 
+    // 4. Check if the file exists and update the UI
     if (await file.exists()) {
       if (!mounted) return;
       setState(() {
         _image = file;
+      });
+    } else {
+      // If no specific file exists, reset to null so it shows the default asset
+      setState(() {
+        _image = null;
       });
     }
   }
@@ -53,18 +66,21 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> savePicture() async {
-    if (_image != null && _selected) {
+    final user = supabase.auth.currentUser;
+    if (_image != null && _selected && user != null) {
       try {
         final appDocDir = await getApplicationDocumentsDirectory();
-        final newImagePath = '${appDocDir.path}/profile.png';
+
+        // Save the file with the unique user ID
+        final newImagePath = '${appDocDir.path}/profile_${user.id}.png';
         await _image!.copy(newImagePath);
 
         if (!mounted) return;
         setState(() => _selected = false);
 
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Profile image saved.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profile image saved.')),
+        );
       } catch (e) {
         debugPrint('File error: $e');
       }
@@ -80,10 +96,18 @@ class _ProfilePageState extends State<ProfilePage> {
             .select()
             .eq('id', user.id)
             .maybeSingle();
+
         if (!mounted) return;
+
         if (data != null) {
           setState(() {
             _nameController.text = data['name'] ?? "New User";
+            _isLoading = false;
+          });
+        } else {
+          // If row doesn't exist, stop loading so user can at least see the page
+          setState(() {
+            _nameController.text = "New User";
             _isLoading = false;
           });
         }
@@ -91,6 +115,8 @@ class _ProfilePageState extends State<ProfilePage> {
         debugPrint("Fetch error: $e");
         if (mounted) setState(() => _isLoading = false);
       }
+    } else {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -151,26 +177,23 @@ class _ProfilePageState extends State<ProfilePage> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text(
-          "Delete Account?",
-          style: TextStyle(color: Colors.red),
-        ),
-        content: const Text("This is permanent and will remove all your data."),
+        title: const Text("Delete Account?", style: TextStyle(color: Colors.red)),
+        content: const Text("This will permanently remove your profile and all data."),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Cancel"),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
           TextButton(
             onPressed: () async {
+              final user = supabase.auth.currentUser;
+              if (user == null) return;
               try {
+                // This works if you set up ON DELETE CASCADE in the Supabase SQL Editor
+                await supabase.from('profiles').delete().eq('id', user.id);
                 await supabase.auth.signOut();
 
-                // Guard before navigating
                 if (!mounted) return;
-                Navigator.pop(context);
+                Navigator.pop(ctx);
               } catch (e) {
-                debugPrint("Sign out error: $e");
+                debugPrint("Delete error: $e");
               }
             },
             child: const Text("Delete", style: TextStyle(color: Colors.red)),

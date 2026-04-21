@@ -17,20 +17,37 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => _isLoading = true);
     try {
       if (_isSignUp) {
-        await Supabase.instance.client.auth.signUp(
+        // Logic for creating a new account
+        final authResponse = await Supabase.instance.client.auth.signUp(
           email: _email.text.trim(),
           password: _pass.text.trim(),
         );
+
+        if (authResponse.user != null) {
+          await Supabase.instance.client.from('profiles').insert({
+            'id': authResponse.user!.id,
+            'name': 'New User',
+            'email': _email.text.trim(),
+          });
+        }
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Check your email for confirmation!")),
+            const SnackBar(content: Text("Sign Up Successful")),
           );
         }
       } else {
+        // ADD THIS: Logic for existing users to sign in
         await Supabase.instance.client.auth.signInWithPassword(
           email: _email.text.trim(),
           password: _pass.text.trim(),
         );
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Welcome back!")),
+          );
+        }
       }
     } on AuthException catch (e) {
       if (mounted) {
