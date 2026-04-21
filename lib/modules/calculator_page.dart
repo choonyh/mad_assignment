@@ -64,7 +64,12 @@ class _CalculatorPageState extends State<CalculatorPage> {
     if (_history.length < 2) {
       return const SizedBox(
         height: 180,
-        child: Center(child: Text("Add 2+ entries to view trends", style: TextStyle(color: Colors.grey))),
+        child: Center(
+          child: Text(
+            "Add 2+ entries to view trends",
+            style: TextStyle(color: Colors.grey),
+          ),
+        ),
       );
     }
 
@@ -75,15 +80,25 @@ class _CalculatorPageState extends State<CalculatorPage> {
         LineChartData(
           gridData: const FlGridData(show: false),
           titlesData: const FlTitlesData(show: false),
-          borderData: FlBorderData(show: true, border: Border.all(color: Colors.grey.shade300)),
+          borderData: FlBorderData(
+            show: true,
+            border: Border.all(color: Colors.grey.shade300),
+          ),
           lineBarsData: [
             LineChartBarData(
-              spots: _history.asMap().entries.map((e) => FlSpot(e.key.toDouble(), e.value.bmi)).toList(),
+              spots: _history
+                  .asMap()
+                  .entries
+                  .map((e) => FlSpot(e.key.toDouble(), e.value.bmi))
+                  .toList(),
               isCurved: true,
               color: Colors.blue,
               barWidth: 4,
               dotData: const FlDotData(show: true),
-              belowBarData: BarAreaData(show: true, color: Colors.blue.withValues(alpha: 0.1)),
+              belowBarData: BarAreaData(
+                show: true,
+                color: Colors.blue.withValues(alpha: 0.1),
+              ),
             ),
           ],
         ),
@@ -115,7 +130,9 @@ class _CalculatorPageState extends State<CalculatorPage> {
       if (!mounted) return; // Guard
       setState(() {
         _history.add(BmiEntry.fromJson(response.first));
-        _w.clear(); _h.clear(); _age.clear();
+        _w.clear();
+        _h.clear();
+        _age.clear();
       });
     } catch (e) {
       debugPrint("Save error: $e");
@@ -160,7 +177,10 @@ class _CalculatorPageState extends State<CalculatorPage> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Cancel"),
+          ),
           ElevatedButton(
             onPressed: () async {
               double newW = double.parse(wController.text);
@@ -171,12 +191,15 @@ class _CalculatorPageState extends State<CalculatorPage> {
               _gender == 'male' ? bmr += 5 : bmr -= 161;
               int newCalorieTarget = (bmr * _activityMultiplier).round();
 
-              await supabase.from('bmi_history').update({
-                'weight': newW,
-                'height': newH,
-                'bmi': newBmi,
-                'calorie_target': newCalorieTarget,
-              }).eq('id', entry.id);
+              await supabase
+                  .from('bmi_history')
+                  .update({
+                    'weight': newW,
+                    'height': newH,
+                    'bmi': newBmi,
+                    'calorie_target': newCalorieTarget,
+                  })
+                  .eq('id', entry.id);
 
               if (!mounted) return; // Guard
               setState(() {
@@ -190,7 +213,9 @@ class _CalculatorPageState extends State<CalculatorPage> {
               });
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Entry updated and recalculated!")),
+                const SnackBar(
+                  content: Text("Entry updated and recalculated!"),
+                ),
               );
             },
             child: const Text("Update All"),
@@ -207,73 +232,127 @@ class _CalculatorPageState extends State<CalculatorPage> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // FIXED: Using RadioGroup to solve deprecation error
-            RadioGroup<String>(
-              groupValue: _gender,
-              onChanged: (v) => setState(() => _gender = v!),
-              child: Row(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text("Gender: "),
-                  Radio<String>(value: 'male'),
-                  const Text("Male"),
-                  Radio<String>(value: 'female'),
-                  const Text("Female"),
-                ],
-              ),
-            ),
-            TextField(controller: _w, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: "Weight (kg)")),
-            TextField(controller: _h, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: "Height (cm)")),
-            TextField(controller: _age, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: "Age")),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<double>(
-              initialValue: _activityMultiplier,
-              decoration: const InputDecoration(labelText: "Activity Level"),
-              items: _activityLevels.entries.map((e) => DropdownMenuItem(value: e.value, child: Text(e.key))).toList(),
-              onChanged: (v) => setState(() => _activityMultiplier = v!),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton(onPressed: _calculateAndSave, child: const Text("Calculate & Save")),
-
-            const Divider(height: 40),
-            const Text("BMI Trend Graph", style: TextStyle(fontWeight: FontWeight.bold)),
-            _buildChart(),
-
-            const Divider(height: 40),
-            const Text("History & Categories", style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _history.length,
-              itemBuilder: (context, i) {
-                final entry = _history[i];
-                final category = _getBMICategory(entry.bmi);
-                return Card(
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: category['color'],
-                      child: Text(entry.bmi.toStringAsFixed(1), style: const TextStyle(color: Colors.white, fontSize: 10)),
-                    ),
-                    title: Text(category['label'], style: TextStyle(color: category['color'], fontWeight: FontWeight.bold)),
-                    subtitle: Text("${entry.weight}kg | ${entry.calorieTarget} kcal"),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
+                  // FIXED: Using RadioGroup to solve deprecation error
+                  RadioGroup<String>(
+                    groupValue: _gender,
+                    onChanged: (v) => setState(() => _gender = v!),
+                    child: Row(
                       children: [
-                        IconButton(icon: const Icon(Icons.edit, size: 20), onPressed: () => _showEditDialog(entry, i)),
-                        IconButton(icon: const Icon(Icons.delete, size: 20, color: Colors.red), onPressed: () => _deleteEntry(entry.id, i)),
+                        const Text("Gender: "),
+                        Radio<String>(value: 'male'),
+                        const Text("Male"),
+                        Radio<String>(value: 'female'),
+                        const Text("Female"),
                       ],
                     ),
                   ),
-                );
-              },
+                  TextField(
+                    controller: _w,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: "Weight (kg)"),
+                  ),
+                  TextField(
+                    controller: _h,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: "Height (cm)"),
+                  ),
+                  TextField(
+                    controller: _age,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: "Age"),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<double>(
+                    initialValue: _activityMultiplier,
+                    decoration: const InputDecoration(
+                      labelText: "Activity Level",
+                    ),
+                    items: _activityLevels.entries
+                        .map(
+                          (e) => DropdownMenuItem(
+                            value: e.value,
+                            child: Text(e.key),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) => setState(() => _activityMultiplier = v!),
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton(
+                    onPressed: _calculateAndSave,
+                    child: const Text("Calculate & Save"),
+                  ),
+
+                  const Divider(height: 40),
+                  const Text(
+                    "BMI Trend Graph",
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  _buildChart(),
+
+                  const Divider(height: 40),
+                  const Text(
+                    "History & Categories",
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 10),
+                  ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: _history.length,
+                    itemBuilder: (context, i) {
+                      final entry = _history[i];
+                      final category = _getBMICategory(entry.bmi);
+                      return Card(
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: category['color'],
+                            child: Text(
+                              entry.bmi.toStringAsFixed(1),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ),
+                          title: Text(
+                            category['label'],
+                            style: TextStyle(
+                              color: category['color'],
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          subtitle: Text(
+                            "${entry.weight}kg | ${entry.calorieTarget} kcal",
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.edit, size: 20),
+                                onPressed: () => _showEditDialog(entry, i),
+                              ),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.delete,
+                                  size: 20,
+                                  color: Colors.red,
+                                ),
+                                onPressed: () => _deleteEntry(entry.id, i),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
-      ),
     );
   }
 }

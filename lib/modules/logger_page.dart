@@ -24,12 +24,9 @@ class _LoggerPageState extends State<LoggerPage> {
   }
 
   void _initPedometer() {
-    Pedometer.stepCountStream.listen(
-          (StepCount event) {
-        if (mounted) setState(() => _currentSteps = event.steps.toString());
-      },
-      onError: (error) => debugPrint("Pedometer Error: $error"),
-    );
+    Pedometer.stepCountStream.listen((StepCount event) {
+      if (mounted) setState(() => _currentSteps = event.steps.toString());
+    }, onError: (error) => debugPrint("Pedometer Error: $error"));
   }
 
   Future<void> _fetchLogs() async {
@@ -58,9 +55,9 @@ class _LoggerPageState extends State<LoggerPage> {
   // --- NEW: SAVE LOGIC ---
   Future<void> _saveEntry() async {
     if (_calController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please enter calories")),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Please enter calories")));
       return;
     }
 
@@ -82,15 +79,15 @@ class _LoggerPageState extends State<LoggerPage> {
         _calController.clear();
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Entry saved!")),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Entry saved!")));
     } catch (e) {
       debugPrint("Save error: $e");
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Error saving: $e")),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Error saving: $e")));
       }
     }
   }
@@ -107,8 +104,12 @@ class _LoggerPageState extends State<LoggerPage> {
   }
 
   void _showEditDialog(DailyLog log, int index) {
-    final editCalController = TextEditingController(text: log.calories.toString());
-    final editStepsController = TextEditingController(text: log.steps.toString());
+    final editCalController = TextEditingController(
+      text: log.calories.toString(),
+    );
+    final editStepsController = TextEditingController(
+      text: log.steps.toString(),
+    );
 
     showDialog(
       context: context,
@@ -117,30 +118,43 @@ class _LoggerPageState extends State<LoggerPage> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: editStepsController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: "Steps")),
-            TextField(controller: editCalController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: "Calories")),
+            TextField(
+              controller: editStepsController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: "Steps"),
+            ),
+            TextField(
+              controller: editCalController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: "Calories"),
+            ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Cancel"),
+          ),
           ElevatedButton(
             onPressed: () async {
-              final newCals = int.tryParse(editCalController.text) ?? log.calories;
-              final newSteps = int.tryParse(editStepsController.text) ?? log.steps;
+              final newCals =
+                  int.tryParse(editCalController.text) ?? log.calories;
+              final newSteps =
+                  int.tryParse(editStepsController.text) ?? log.steps;
 
-              await supabase.from('daily_logs').update({
-                'calories': newCals,
-                'steps': newSteps
-              }).eq('id', log.id);
+              await supabase
+                  .from('daily_logs')
+                  .update({'calories': newCals, 'steps': newSteps})
+                  .eq('id', log.id);
 
               if (!mounted) return;
 
               setState(() {
                 _logs[index] = DailyLog(
-                    id: log.id,
-                    steps: newSteps,
-                    calories: newCals,
-                    createdAt: log.createdAt
+                  id: log.id,
+                  steps: newSteps,
+                  calories: newCals,
+                  createdAt: log.createdAt,
                 );
               });
 
@@ -163,8 +177,18 @@ class _LoggerPageState extends State<LoggerPage> {
           children: [
             Card(
               child: ListTile(
-                leading: const Icon(Icons.directions_walk, size: 40, color: Colors.blue),
-                title: Text(_currentSteps, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
+                leading: const Icon(
+                  Icons.directions_walk,
+                  size: 40,
+                  color: Colors.blue,
+                ),
+                title: Text(
+                  _currentSteps,
+                  style: const TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 subtitle: const Text("Current Steps Today"),
               ),
             ),
@@ -172,7 +196,10 @@ class _LoggerPageState extends State<LoggerPage> {
             TextField(
               controller: _calController,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: "Enter Calories", border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: "Enter Calories",
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 10),
 
@@ -188,7 +215,10 @@ class _LoggerPageState extends State<LoggerPage> {
               children: [
                 Icon(Icons.swap_horiz, size: 16, color: Colors.grey),
                 SizedBox(width: 5),
-                Text("Swipe left to delete entry", style: TextStyle(color: Colors.grey, fontSize: 12)),
+                Text(
+                  "Swipe left to delete entry",
+                  style: TextStyle(color: Colors.grey, fontSize: 12),
+                ),
               ],
             ),
             const SizedBox(height: 10),
@@ -197,32 +227,38 @@ class _LoggerPageState extends State<LoggerPage> {
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : ListView.builder(
-                itemCount: _logs.length,
-                itemBuilder: (context, i) {
-                  final log = _logs[i];
-                  return Dismissible(
-                    key: Key(log.id.toString()),
-                    direction: DismissDirection.endToStart,
-                    background: Container(
-                      alignment: Alignment.centerRight,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      color: Colors.red,
-                      child: const Icon(Icons.delete, color: Colors.white),
+                      itemCount: _logs.length,
+                      itemBuilder: (context, i) {
+                        final log = _logs[i];
+                        return Dismissible(
+                          key: Key(log.id.toString()),
+                          direction: DismissDirection.endToStart,
+                          background: Container(
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            color: Colors.red,
+                            child: const Icon(
+                              Icons.delete,
+                              color: Colors.white,
+                            ),
+                          ),
+                          onDismissed: (direction) => _deleteLog(log.id, i),
+                          child: Card(
+                            child: ListTile(
+                              title: Text("${log.steps} Steps"),
+                              subtitle: Text("${log.calories} Calories"),
+                              trailing: IconButton(
+                                icon: const Icon(
+                                  Icons.edit,
+                                  color: Colors.blue,
+                                ),
+                                onPressed: () => _showEditDialog(log, i),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                    onDismissed: (direction) => _deleteLog(log.id, i),
-                    child: Card(
-                      child: ListTile(
-                        title: Text("${log.steps} Steps"),
-                        subtitle: Text("${log.calories} Calories"),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.edit, color: Colors.blue),
-                          onPressed: () => _showEditDialog(log, i),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
             ),
           ],
         ),

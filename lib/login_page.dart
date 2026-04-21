@@ -60,26 +60,38 @@ class _LoginPageState extends State<LoginPage> {
           children: [
             TextField(
               controller: _email,
-              decoration: const InputDecoration(labelText: "Email", border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: "Email",
+                border: OutlineInputBorder(),
+              ),
               keyboardType: TextInputType.emailAddress,
             ),
             const SizedBox(height: 16),
             TextField(
               controller: _pass,
               obscureText: true,
-              decoration: const InputDecoration(labelText: "Password", border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: "Password",
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 24),
             _isLoading
                 ? const CircularProgressIndicator()
                 : ElevatedButton(
-              style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
-              onPressed: _handleAuth,
-              child: Text(_isSignUp ? "Sign Up" : "Sign In"),
-            ),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 50),
+                    ),
+                    onPressed: _handleAuth,
+                    child: Text(_isSignUp ? "Sign Up" : "Sign In"),
+                  ),
             TextButton(
               onPressed: () => setState(() => _isSignUp = !_isSignUp),
-              child: Text(_isSignUp ? "Already have an account? Sign In" : "Need an account? Sign Up"),
+              child: Text(
+                _isSignUp
+                    ? "Already have an account? Sign In"
+                    : "Need an account? Sign Up",
+              ),
             ),
           ],
         ),

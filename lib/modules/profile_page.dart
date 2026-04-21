@@ -62,9 +62,9 @@ class _ProfilePageState extends State<ProfilePage> {
         if (!mounted) return;
         setState(() => _selected = false);
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile image saved.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Profile image saved.')));
       } catch (e) {
         debugPrint('File error: $e');
       }
@@ -75,7 +75,11 @@ class _ProfilePageState extends State<ProfilePage> {
     final user = supabase.auth.currentUser;
     if (user != null) {
       try {
-        final data = await supabase.from('profiles').select().eq('id', user.id).maybeSingle();
+        final data = await supabase
+            .from('profiles')
+            .select()
+            .eq('id', user.id)
+            .maybeSingle();
         if (!mounted) return;
         if (data != null) {
           setState(() {
@@ -93,7 +97,10 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _updateDisplayName() async {
     final user = supabase.auth.currentUser;
     if (user != null) {
-      await supabase.from('profiles').update({'name': _nameController.text}).eq('id', user.id);
+      await supabase
+          .from('profiles')
+          .update({'name': _nameController.text})
+          .eq('id', user.id);
     }
   }
 
@@ -109,18 +116,25 @@ class _ProfilePageState extends State<ProfilePage> {
           decoration: const InputDecoration(labelText: "New Password"),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Cancel"),
+          ),
           ElevatedButton(
             onPressed: () async {
               if (passwordController.text.length < 6) return;
               try {
-                await supabase.auth.updateUser(UserAttributes(password: passwordController.text));
+                await supabase.auth.updateUser(
+                  UserAttributes(password: passwordController.text),
+                );
 
                 // IMPORTANT: Context check before using Navigator or ScaffoldMessenger
                 if (!mounted) return;
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Password updated successfully!")),
+                  const SnackBar(
+                    content: Text("Password updated successfully!"),
+                  ),
                 );
               } catch (e) {
                 debugPrint("Password update error: $e");
@@ -137,10 +151,16 @@ class _ProfilePageState extends State<ProfilePage> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text("Delete Account?", style: TextStyle(color: Colors.red)),
+        title: const Text(
+          "Delete Account?",
+          style: TextStyle(color: Colors.red),
+        ),
         content: const Text("This is permanent and will remove all your data."),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Cancel"),
+          ),
           TextButton(
             onPressed: () async {
               try {
@@ -173,95 +193,123 @@ class _ProfilePageState extends State<ProfilePage> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _image == null
-                  ? Image.asset('assets/profile.png', width: 140, height: 140)
-                  : ClipRRect(
-                borderRadius: BorderRadius.circular(70),
-                child: Image.file(_image!, width: 140, height: 140, fit: BoxFit.cover),
-              ),
-              const SizedBox(height: 16),
-              if (_isEditing) ...[
-                TextButton.icon(
-                  onPressed: getImageFromGallery,
-                  icon: const Icon(Icons.camera_alt),
-                  label: const Text("Change Photo"),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: 250,
-                  child: TextField(
-                    controller: _nameController,
-                    textAlign: TextAlign.center,
-                    decoration: const InputDecoration(
-                      labelText: "Display Name",
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () async {
-                    await savePicture();
-                    await _updateDisplayName();
-                    if (mounted) setState(() => _isEditing = false);
-                  },
-                  child: const Text("Save Changes"),
-                ),
-                TextButton(
-                  onPressed: () => setState(() => _isEditing = false),
-                  child: const Text("Cancel", style: TextStyle(color: Colors.grey)),
-                ),
-              ] else ...[
-                Text(
-                  _nameController.text,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 4),
-                Row(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      supabase.auth.currentUser?.email ?? "",
-                      style: TextStyle(
-                        color: Colors.black.withValues(alpha: 0.6),
-                        fontSize: 16,
+                    _image == null
+                        ? Image.asset(
+                            'assets/profile.png',
+                            width: 140,
+                            height: 140,
+                          )
+                        : ClipRRect(
+                            borderRadius: BorderRadius.circular(70),
+                            child: Image.file(
+                              _image!,
+                              width: 140,
+                              height: 140,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                    const SizedBox(height: 16),
+                    if (_isEditing) ...[
+                      TextButton.icon(
+                        onPressed: getImageFromGallery,
+                        icon: const Icon(Icons.camera_alt),
+                        label: const Text("Change Photo"),
                       ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: 250,
+                        child: TextField(
+                          controller: _nameController,
+                          textAlign: TextAlign.center,
+                          decoration: const InputDecoration(
+                            labelText: "Display Name",
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () async {
+                          await savePicture();
+                          await _updateDisplayName();
+                          if (mounted) setState(() => _isEditing = false);
+                        },
+                        child: const Text("Save Changes"),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() => _isEditing = false),
+                        child: const Text(
+                          "Cancel",
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ),
+                    ] else ...[
+                      Text(
+                        _nameController.text,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            supabase.auth.currentUser?.email ?? "",
+                            style: TextStyle(
+                              color: Colors.black.withValues(alpha: 0.6),
+                              fontSize: 16,
+                            ),
+                          ),
+                          IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            icon: const Icon(
+                              Icons.edit,
+                              size: 18,
+                              color: Colors.blue,
+                            ),
+                            onPressed: () => setState(() => _isEditing = true),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const Divider(height: 50, indent: 30, endIndent: 30),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.lock_outline,
+                        color: Colors.blue,
+                      ),
+                      title: const Text("Change Password"),
+                      onTap: _showEditPasswordDialog,
                     ),
-                    IconButton(
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      icon: const Icon(Icons.edit, size: 18, color: Colors.blue),
-                      onPressed: () => setState(() => _isEditing = true),
+                    ListTile(
+                      leading: const Icon(Icons.logout, color: Colors.orange),
+                      title: const Text("Sign Out"),
+                      onTap: () => supabase.auth.signOut(),
+                    ),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.delete_forever,
+                        color: Colors.red,
+                      ),
+                      title: const Text(
+                        "Delete Account",
+                        style: TextStyle(color: Colors.red),
+                      ),
+                      onTap: _confirmDeleteAccount,
                     ),
                   ],
                 ),
-              ],
-              const Divider(height: 50, indent: 30, endIndent: 30),
-              ListTile(
-                leading: const Icon(Icons.lock_outline, color: Colors.blue),
-                title: const Text("Change Password"),
-                onTap: _showEditPasswordDialog,
               ),
-              ListTile(
-                leading: const Icon(Icons.logout, color: Colors.orange),
-                title: const Text("Sign Out"),
-                onTap: () => supabase.auth.signOut(),
-              ),
-              ListTile(
-                leading: const Icon(Icons.delete_forever, color: Colors.red),
-                title: const Text("Delete Account", style: TextStyle(color: Colors.red)),
-                onTap: _confirmDeleteAccount,
-              ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }
