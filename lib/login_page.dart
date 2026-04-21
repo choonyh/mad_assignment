@@ -10,24 +10,76 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _email = TextEditingController();
   final _pass = TextEditingController();
+  bool _isLoading = false;
+  bool _isSignUp = false; // Toggle between Login and Sign Up
+
+  Future<void> _handleAuth() async {
+    setState(() => _isLoading = true);
+    try {
+      if (_isSignUp) {
+        await Supabase.instance.client.auth.signUp(
+          email: _email.text.trim(),
+          password: _pass.text.trim(),
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Check your email for confirmation!")),
+          );
+        }
+      } else {
+        await Supabase.instance.client.auth.signInWithPassword(
+          email: _email.text.trim(),
+          password: _pass.text.trim(),
+        );
+      }
+    } on AuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("An unexpected error occurred.")),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Login")),
+      appBar: AppBar(title: Text(_isSignUp ? "Create Account" : "Login")),
       body: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(24),
         child: Column(
+          mainAxisAlignment: .center,
           children: [
-            TextField(controller: _email, decoration: const InputDecoration(labelText: "Email")),
-            TextField(controller: _pass, obscureText: true, decoration: const InputDecoration(labelText: "Password")),
-            ElevatedButton(
-                onPressed: () async {
-                  await Supabase.instance.client.auth.signInWithPassword(
-                      email: _email.text, password: _pass.text
-                  );
-                },
-                child: const Text("Sign In")
+            TextField(
+              controller: _email,
+              decoration: const InputDecoration(labelText: "Email", border: OutlineInputBorder()),
+              keyboardType: TextInputType.emailAddress,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _pass,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: "Password", border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 24),
+            _isLoading
+                ? const CircularProgressIndicator()
+                : ElevatedButton(
+              style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+              onPressed: _handleAuth,
+              child: Text(_isSignUp ? "Sign Up" : "Sign In"),
+            ),
+            TextButton(
+              onPressed: () => setState(() => _isSignUp = !_isSignUp),
+              child: Text(_isSignUp ? "Already have an account? Sign In" : "Need an account? Sign Up"),
             ),
           ],
         ),

@@ -41,9 +41,11 @@ dependencies:
   # UI & Visuals
   fl_chart: ^0.66.0             # For progress analytics charts
   google_fonts: ^6.1.0          # Optional: Better typography
+  image_picker: ^1.0.7
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  path_provider: ^2.1.5
 
 dev_dependencies:
   flutter_test:
@@ -66,6 +68,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/profile.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:
