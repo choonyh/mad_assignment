@@ -29,25 +29,19 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> loadProfileImage() async {
-    // 1. Get the current user from Supabase
     final user = supabase.auth.currentUser;
     if (user == null) return;
 
-    // 2. Get the local directory
     final appDocDir = await getApplicationDocumentsDirectory();
-
-    // 3. Construct the path using the user's unique ID
     final imagePath = '${appDocDir.path}/profile_${user.id}.png';
     final file = File(imagePath);
 
-    // 4. Check if the file exists and update the UI
     if (await file.exists()) {
       if (!mounted) return;
       setState(() {
         _image = file;
       });
     } else {
-      // If no specific file exists, reset to null so it shows the default asset
       setState(() {
         _image = null;
       });
@@ -70,17 +64,15 @@ class _ProfilePageState extends State<ProfilePage> {
     if (_image != null && _selected && user != null) {
       try {
         final appDocDir = await getApplicationDocumentsDirectory();
-
-        // Save the file with the unique user ID
         final newImagePath = '${appDocDir.path}/profile_${user.id}.png';
         await _image!.copy(newImagePath);
 
         if (!mounted) return;
         setState(() => _selected = false);
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile image saved.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Profile image saved.')));
       } catch (e) {
         debugPrint('File error: $e');
       }
@@ -105,7 +97,6 @@ class _ProfilePageState extends State<ProfilePage> {
             _isLoading = false;
           });
         } else {
-          // If row doesn't exist, stop loading so user can at least see the page
           setState(() {
             _nameController.text = "New User";
             _isLoading = false;
@@ -154,7 +145,6 @@ class _ProfilePageState extends State<ProfilePage> {
                   UserAttributes(password: passwordController.text),
                 );
 
-                // IMPORTANT: Context check before using Navigator or ScaffoldMessenger
                 if (!mounted) return;
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -167,36 +157,6 @@ class _ProfilePageState extends State<ProfilePage> {
               }
             },
             child: const Text("Update"),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _confirmDeleteAccount() async {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("Delete Account?", style: TextStyle(color: Colors.red)),
-        content: const Text("This will permanently remove your profile and all data."),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
-          TextButton(
-            onPressed: () async {
-              final user = supabase.auth.currentUser;
-              if (user == null) return;
-              try {
-                // This works if you set up ON DELETE CASCADE in the Supabase SQL Editor
-                await supabase.from('profiles').delete().eq('id', user.id);
-                await supabase.auth.signOut();
-
-                if (!mounted) return;
-                Navigator.pop(ctx);
-              } catch (e) {
-                debugPrint("Delete error: $e");
-              }
-            },
-            child: const Text("Delete", style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -317,17 +277,6 @@ class _ProfilePageState extends State<ProfilePage> {
                       leading: const Icon(Icons.logout, color: Colors.orange),
                       title: const Text("Sign Out"),
                       onTap: () => supabase.auth.signOut(),
-                    ),
-                    ListTile(
-                      leading: const Icon(
-                        Icons.delete_forever,
-                        color: Colors.red,
-                      ),
-                      title: const Text(
-                        "Delete Account",
-                        style: TextStyle(color: Colors.red),
-                      ),
-                      onTap: _confirmDeleteAccount,
                     ),
                   ],
                 ),
