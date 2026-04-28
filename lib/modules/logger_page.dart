@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:pedometer/pedometer.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/daily_log.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LoggerPage extends StatefulWidget {
   const LoggerPage({super.key});
@@ -11,8 +15,11 @@ class LoggerPage extends StatefulWidget {
 
 class _LoggerPageState extends State<LoggerPage> {
   final supabase = Supabase.instance.client;
-  String _currentSteps = '0';
-  final _calController = TextEditingController();
+
+  int steps = 0;
+  late StreamSubscription<PedestrianStatus> _statusSub;
+  late StreamSubscription<StepCount> _stepSub;
+
   List<DailyLog> _logs = [];
   bool _isLoading = false;
 
@@ -20,15 +27,74 @@ class _LoggerPageState extends State<LoggerPage> {
   void initState() {
     super.initState();
     _fetchLogs();
-    _initPedometer();
+    _initPermission();
   }
 
-  void _initPedometer() {
-    Pedometer.stepCountStream.listen((StepCount event) {
-      if (mounted) setState(() => _currentSteps = event.steps.toString());
-    }, onError: (error) => debugPrint("Pedometer Error: $error"));
+  @override
+  void dispose() {
+    _stepSub.cancel();
+    _statusSub.cancel();
+    super.dispose();
   }
 
+  Future<void> _initPermission() async {
+    var status = await Permission.activityRecognition.status;
+
+    if (status.isDenied) {
+      status = await Permission.activityRecognition.request();
+    }
+
+    if (status.isGranted) {
+      _initPedometer();
+    } else {
+      debugPrint("Permission denied");
+    }
+  }
+
+  Future<void> _initPedometer() async {
+    try{
+      _stepSub = Pedometer.stepCountStream.listen(
+        onStepCount,
+        onError: (error) => debugPrint("Fetch Step Error: $error"),
+        cancelOnError: true,
+      );
+
+      _statusSub = Pedometer.pedestrianStatusStream.listen(
+            (status) => debugPrint("Pedestrian Status: ${status.status}"),
+        onError: (error) => debugPrint("Status Error: $error"),
+        cancelOnError: true,
+      );
+    }catch(e){
+      debugPrint("Pedometer error: $e");
+    }
+  }
+
+  Future<void> onStepCount(StepCount event) async {
+    final prefs = await SharedPreferences.getInstance();
+    final DateTime now = DateTime.now();
+    final String today = "${now.year}-${now.month}-${now.day}";
+
+    int? _initialSteps = prefs.getInt('_initialSteps');
+    String? _lastDate = prefs.getString('last_step_date');
+
+    if(_lastDate != today){
+      _initialSteps = event.steps;
+      await prefs.setInt('_initialSteps', event.steps);
+      await prefs.setString('last_step_date', today);
+    }
+
+    if(event.steps < (_initialSteps ?? 0)){
+      _initialSteps = 0;
+      await prefs.setInt('_initialSteps', 0);
+    }
+
+    if(mounted){
+      setState(() {
+        steps =event.steps - (_initialSteps ?? event.steps);
+      });
+    }
+
+  }
   Future<void> _fetchLogs() async {
     setState(() => _isLoading = true);
     try {
@@ -54,21 +120,18 @@ class _LoggerPageState extends State<LoggerPage> {
 
   // --- NEW: SAVE LOGIC ---
   Future<void> _saveEntry() async {
-    if (_calController.text.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Please enter calories")));
-      return;
-    }
-
     final user = supabase.auth.currentUser;
     if (user == null) return;
+
+    final now = DateTime.now();
+
+    final date = "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
 
     try {
       final response = await supabase.from('daily_logs').insert({
         'user_id': user.id,
-        'steps': int.tryParse(_currentSteps) ?? 0,
-        'calories': int.tryParse(_calController.text) ?? 0,
+        'steps': steps,
+        'date' : date,
       }).select();
 
       if (!mounted) return;
@@ -76,7 +139,6 @@ class _LoggerPageState extends State<LoggerPage> {
       setState(() {
         // Add the new log to the top of the list
         _logs.insert(0, DailyLog.fromJson(response.first));
-        _calController.clear();
       });
 
       ScaffoldMessenger.of(
@@ -104,12 +166,6 @@ class _LoggerPageState extends State<LoggerPage> {
   }
 
   void _showEditDialog(DailyLog log, int index) {
-    final editCalController = TextEditingController(
-      text: log.calories.toString(),
-    );
-    final editStepsController = TextEditingController(
-      text: log.steps.toString(),
-    );
 
     showDialog(
       context: context,
@@ -118,16 +174,6 @@ class _LoggerPageState extends State<LoggerPage> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: editStepsController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: "Steps"),
-            ),
-            TextField(
-              controller: editCalController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: "Calories"),
-            ),
           ],
         ),
         actions: [
@@ -137,14 +183,10 @@ class _LoggerPageState extends State<LoggerPage> {
           ),
           ElevatedButton(
             onPressed: () async {
-              final newCals =
-                  int.tryParse(editCalController.text) ?? log.calories;
-              final newSteps =
-                  int.tryParse(editStepsController.text) ?? log.steps;
 
               await supabase
                   .from('daily_logs')
-                  .update({'calories': newCals, 'steps': newSteps})
+                  .update({})
                   .eq('id', log.id);
 
               if (!mounted) return;
@@ -152,8 +194,8 @@ class _LoggerPageState extends State<LoggerPage> {
               setState(() {
                 _logs[index] = DailyLog(
                   id: log.id,
-                  steps: newSteps,
-                  calories: newCals,
+                  steps: log.steps,
+                  date: log.date,
                   createdAt: log.createdAt,
                 );
               });
@@ -183,22 +225,13 @@ class _LoggerPageState extends State<LoggerPage> {
                   color: Colors.blue,
                 ),
                 title: Text(
-                  _currentSteps,
+                  steps.toString(),
                   style: const TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 subtitle: const Text("Current Steps Today"),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _calController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: "Enter Calories",
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 10),
@@ -227,38 +260,38 @@ class _LoggerPageState extends State<LoggerPage> {
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : ListView.builder(
-                      itemCount: _logs.length,
-                      itemBuilder: (context, i) {
-                        final log = _logs[i];
-                        return Dismissible(
-                          key: Key(log.id.toString()),
-                          direction: DismissDirection.endToStart,
-                          background: Container(
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            color: Colors.red,
-                            child: const Icon(
-                              Icons.delete,
-                              color: Colors.white,
-                            ),
-                          ),
-                          onDismissed: (direction) => _deleteLog(log.id, i),
-                          child: Card(
-                            child: ListTile(
-                              title: Text("${log.steps} Steps"),
-                              subtitle: Text("${log.calories} Calories"),
-                              trailing: IconButton(
-                                icon: const Icon(
-                                  Icons.edit,
-                                  color: Colors.blue,
-                                ),
-                                onPressed: () => _showEditDialog(log, i),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                itemCount: _logs.length,
+                itemBuilder: (context, i) {
+                  final log = _logs[i];
+                  return Dismissible(
+                    key: Key(log.id.toString()),
+                    direction: DismissDirection.endToStart,
+                    background: Container(
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      color: Colors.red,
+                      child: const Icon(
+                        Icons.delete,
+                        color: Colors.white,
+                      ),
                     ),
+                    onDismissed: (direction) => _deleteLog(log.id, i),
+                    child: Card(
+                      child: ListTile(
+                        title: Text("${log.steps} Steps"),
+                        subtitle: Text(log.date),
+                        trailing: IconButton(
+                          icon: const Icon(
+                            Icons.edit,
+                            color: Colors.blue,
+                          ),
+                          onPressed: () => _showEditDialog(log, i),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
           ],
         ),
