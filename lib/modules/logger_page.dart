@@ -165,50 +165,6 @@ class _LoggerPageState extends State<LoggerPage> {
     }
   }
 
-  void _showEditDialog(DailyLog log, int index) {
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("Edit Log"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Cancel"),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-
-              await supabase
-                  .from('daily_logs')
-                  .update({})
-                  .eq('id', log.id);
-
-              if (!mounted) return;
-
-              setState(() {
-                _logs[index] = DailyLog(
-                  id: log.id,
-                  steps: log.steps,
-                  date: log.date,
-                  createdAt: log.createdAt,
-                );
-              });
-
-              Navigator.pop(ctx); // Use dialog context
-            },
-            child: const Text("Update"),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -280,13 +236,6 @@ class _LoggerPageState extends State<LoggerPage> {
                       child: ListTile(
                         title: Text("${log.steps} Steps"),
                         subtitle: Text(log.date),
-                        trailing: IconButton(
-                          icon: const Icon(
-                            Icons.edit,
-                            color: Colors.blue,
-                          ),
-                          onPressed: () => _showEditDialog(log, i),
-                        ),
                       ),
                     ),
                   );
