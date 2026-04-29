@@ -49,7 +49,7 @@ class _CalculatorPageState extends State<CalculatorPage> {
           .eq('user_id', supabase.auth.currentUser!.id)
           .order('created_at', ascending: true);
 
-      if (!mounted) return; // Guard
+      if (!mounted) return; 
       setState(() {
         _history = data.map((json) => BmiEntry.fromJson(json)).toList();
       });
@@ -127,7 +127,7 @@ class _CalculatorPageState extends State<CalculatorPage> {
         'calorie_target': calorieTarget,
       }).select();
 
-      if (!mounted) return; // Guard
+      if (!mounted) return; 
       setState(() {
         _history.add(BmiEntry.fromJson(response.first));
         _w.clear();
@@ -141,7 +141,7 @@ class _CalculatorPageState extends State<CalculatorPage> {
 
   Future<void> _deleteEntry(int id, int index) async {
     await supabase.from('bmi_history').delete().eq('id', id);
-    if (!mounted) return; // Guard
+    if (!mounted) return; 
     setState(() => _history.removeAt(index));
   }
 
@@ -201,7 +201,7 @@ class _CalculatorPageState extends State<CalculatorPage> {
                   })
                   .eq('id', entry.id);
 
-              if (!mounted) return; // Guard
+              if (!mounted) return; 
               setState(() {
                 _history[index] = BmiEntry(
                   id: entry.id,

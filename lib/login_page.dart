@@ -37,7 +37,6 @@ class _LoginPageState extends State<LoginPage> {
           );
         }
       } else {
-        // ADD THIS: Logic for existing users to sign in
         await Supabase.instance.client.auth.signInWithPassword(
           email: _email.text.trim(),
           password: _pass.text.trim(),
